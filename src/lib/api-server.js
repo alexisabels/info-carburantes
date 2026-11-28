@@ -22,7 +22,9 @@ async function fetchJson(url, { revalidate = REVALIDATE_HALF_HOUR, tag } = {}) {
     next: { revalidate, tags: tag ? [tag] : undefined },
   });
   if (!res.ok) {
-    throw new Error(`MITECO ${res.status}: ${url}`);
+    const err = new Error(`MITECO ${res.status}: ${url}`);
+    err.status = res.status;
+    throw err;
   }
   const data = await res.json();
   if (
@@ -60,6 +62,38 @@ export async function fetchMunicipiosPorProvinciaServer(idProvincia) {
   }
 }
 
+// Municipios de una provincia que TIENEN al menos una estación. El listado
+// `MunicipiosPorProvincia` devuelve todos (~8.100) pero solo ~3.300 tienen
+// gasolinera: enlazar el resto desde sitemap y páginas de provincia mandaba
+// a Google a miles de 404. Derivamos la lista de `FiltroProvincia` y
+// cacheamos solo el resultado reducido (la respuesta bruta puede rozar los
+// 2 MB del data cache). Lanza si MITECO falla: quien llama decide.
+async function buildMunicipiosConEstaciones(idProvincia) {
+  const res = await fetch(
+    `${BASE_URL}/EstacionesTerrestres/FiltroProvincia/${encodeURIComponent(idProvincia)}`,
+    { headers: { Accept: "application/json" }, cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(`MITECO ${res.status}`);
+  const data = await res.json();
+  const lista = Array.isArray(data?.ListaEESSPrecio) ? data.ListaEESSPrecio : [];
+  const seen = new Map();
+  for (const e of lista) {
+    if (!e?.IDMunicipio || !e?.Municipio) continue;
+    const id = String(e.IDMunicipio);
+    if (!seen.has(id)) seen.set(id, { IDMunicipio: id, Municipio: e.Municipio });
+  }
+  return Array.from(seen.values());
+}
+
+export const fetchMunicipiosConEstacionesServer = cache(async (idProvincia) => {
+  const id = String(idProvincia);
+  return unstable_cache(
+    () => buildMunicipiosConEstaciones(id),
+    ["municipios-con-estaciones", id],
+    { revalidate: REVALIDATE_DAY, tags: [`municipios-eess:${id}`] }
+  )();
+});
+
 export async function fetchMunicipioCompletoServer(idMunicipio) {
   try {
     // revalidate diario (no 30 min): este fetch alimenta la copia ISR de las
@@ -74,8 +108,16 @@ export async function fetchMunicipioCompletoServer(idMunicipio) {
     return data && typeof data === "object"
       ? data
       : { Fecha: "", ListaEESSPrecio: [] };
-  } catch {
-    return { Fecha: "", ListaEESSPrecio: [] };
+  } catch (err) {
+    // Un municipio sin estaciones llega como 200 con lista vacía, así que un
+    // fallo aquí es una caída de MITECO (red, 5xx, respuesta no-OK). Lo
+    // relanzamos: si devolviéramos vacío, la página haría notFound() y ese
+    // 404 sustituiría a la copia ISR buena durante 24 h. Al lanzar, Next
+    // conserva la versión anterior y reintenta en la siguiente visita.
+    if (err?.status >= 400 && err.status < 500) {
+      return { Fecha: "", ListaEESSPrecio: [] };
+    }
+    throw err;
   }
 }
 
@@ -165,6 +207,9 @@ async function buildBrandSubset(brandId) {
   const data = await fetchTodasLasEstacionesUncached();
   const lista = Array.isArray(data?.ListaEESSPrecio) ? data.ListaEESSPrecio : [];
   const fecha = data?.Fecha || "";
+  // Lista nacional vacía = MITECO caído. Lanzamos para que `unstable_cache`
+  // no guarde una marca "sin estaciones" durante una hora.
+  if (lista.length === 0) throw new Error("MITECO: listado nacional vacío");
   const stations = [];
   for (const e of lista) {
     if (stationBrand(e) !== brandId) continue;

@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { permanentRedirect, redirect } from "next/navigation";
 import { fetchMunicipioCompletoServer } from "../../../lib/api-server";
 import { slugify } from "../../../utils/slug";
 
@@ -17,8 +17,8 @@ export default async function MunicipioByIdPage({ params }) {
   const nombre = lista[0]?.Municipio || "";
   const slug = slugify(nombre);
   if (slug) {
-    redirect(`/municipio/${idMunicipio}/${slug}`);
+    permanentRedirect(`/municipio/${idMunicipio}/${slug}`);
   }
-  // Sin nombre (municipio inexistente o API caída) caemos al picker.
+  // Sin nombre (municipio sin estaciones) caemos al picker.
   redirect("/municipio");
 }

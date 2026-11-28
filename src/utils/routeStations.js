@@ -5,11 +5,9 @@
 // Algoritmo en dos pasos:
 //   1. BBox del trazado + buffer (≈maxDetour). Descarta a millones por
 //      segundo (~12k estaciones nacionales → suelen quedar 50-2000).
-//   2. Para las supervivientes, distancia al vértice más cercano del
-//      polyline downsampled. Con la geometría a paso ~150m, la diferencia
-//      entre "distancia al vértice más cercano" y "distancia al segmento
-//      más cercano" es como mucho ~75m: irrelevante para nuestro umbral
-//      de 0.5-5 km. Evitamos la complejidad y el coste de point-to-segment.
+//   2. Para las supervivientes, distancia al segmento más cercano del
+//      polyline (punto-segmento en proyección local, suficiente a esta
+//      escala).
 //
 // Acumulamos en paralelo la distancia recorrida hasta cada vértice
 // (`cumulative[i]` = metros desde el origen hasta el vértice i). Eso da
@@ -85,20 +83,34 @@ export const stationsAlongRoute = ({
     if (lat < bboxMinLat || lat > bboxMaxLat) continue;
     if (lng < bboxMinLng || lng > bboxMaxLng) continue;
 
+    // Distancia punto-segmento en proyección local (km). El trazado llega
+    // downsampled y en rectas largas hay huecos de >1 km entre vértices:
+    // medir solo contra vértices descartaba estaciones pegadas a la autovía.
+    const kx = KM_PER_DEG_LAT * Math.max(Math.cos((lat * Math.PI) / 180), 0.1);
     let bestKm = Infinity;
     let bestIdx = 0;
-    for (let i = 0; i < geometry.length; i++) {
-      const [glat, glng] = geometry[i];
-      // Recorte barato por delta de latitud antes de Haversine — la
-      // estación lleva descartado el bbox global pero dentro del bbox la
-      // mayoría de vértices están aún lejos. Ahorra un 70-90% de
-      // trigonometría en rutas largas.
-      if (Math.abs(glat - lat) > buffer.lat) continue;
-      if (Math.abs(glng - lng) > buffer.lng) continue;
-      const km = calculateDistance(lat, lng, glat, glng);
+    for (let i = 1; i < geometry.length; i++) {
+      const [alat, alng] = geometry[i - 1];
+      const [blat, blng] = geometry[i];
+      // Recorte barato: si la estación queda fuera de la caja del segmento
+      // (+ buffer) no hace falta la aritmética.
+      if (lat < Math.min(alat, blat) - buffer.lat) continue;
+      if (lat > Math.max(alat, blat) + buffer.lat) continue;
+      if (lng < Math.min(alng, blng) - buffer.lng) continue;
+      if (lng > Math.max(alng, blng) + buffer.lng) continue;
+      const ax = (alng - lng) * kx;
+      const ay = (alat - lat) * KM_PER_DEG_LAT;
+      const bx = (blng - lng) * kx;
+      const by = (blat - lat) * KM_PER_DEG_LAT;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len2 = dx * dx + dy * dy;
+      const t =
+        len2 > 0 ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len2)) : 0;
+      const km = Math.hypot(ax + t * dx, ay + t * dy);
       if (km < bestKm) {
         bestKm = km;
-        bestIdx = i;
+        bestIdx = t > 0.5 ? i : i - 1;
         if (bestKm < 0.05) break; // ya estamos prácticamente encima
       }
     }

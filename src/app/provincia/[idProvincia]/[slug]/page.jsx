@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import { slugify } from "../../../../utils/slug";
 import {
@@ -55,8 +55,15 @@ export default async function ProvinciaListadoPage({ params }) {
   const { idProvincia, slug } = await params;
   const { ctx, municipios } = await loadProvincia({ idProvincia, slug });
 
+  if (!ctx.nombre) {
+    // Con MITECO caído lanzamos (Next conserva la copia ISR previa) en vez de
+    // cachear un 404 de una provincia que sí existe.
+    if (ctx.apiDown) throw new Error("MITECO: listado de provincias vacío");
+    notFound();
+  }
+
   if (ctx.slug && slug !== ctx.slug) {
-    redirect(`/provincia/${ctx.idProvincia}/${ctx.slug}`);
+    permanentRedirect(`/provincia/${ctx.idProvincia}/${ctx.slug}`);
   }
 
   // Ordenamos alfabéticamente para que el listado sea estable y

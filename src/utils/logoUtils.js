@@ -1,5 +1,3 @@
-import Fuse from "fuse.js";
-
 const FALLBACK_LOGO = "logo_generico.gif";
 
 // Lista exacta derivada de los archivos reales en /public/station-icons/.
@@ -28,11 +26,6 @@ const KNOWN_BRANDS = [
   "shell",
   "simply",
 ];
-
-const logoMapping = KNOWN_BRANDS.map((name) => ({
-  name,
-  logo: `logo_${name}.gif`,
-}));
 
 // Aliases: solo variantes comunes que mapean a logos REALMENTE existentes.
 // Clave normalizada (lowercase + sin tildes + sin puntuación) -> nombre del archivo.
@@ -80,14 +73,6 @@ const ALIASES = {
   // Petrocat
   "petrolis independents": "logo_petrocat.gif",
 };
-
-const fuse = new Fuse(logoMapping, {
-  keys: ["name"],
-  threshold: 0.35,
-  includeScore: true,
-  ignoreLocation: true,
-  minMatchCharLength: 3,
-});
 
 // Marcas extra para el matching tipo "contiene" sin alias explícito.
 const SET_KNOWN = new Set(KNOWN_BRANDS);
@@ -147,33 +132,10 @@ export function getLogoForGasolinera(name) {
     }
   }
 
-  // 5. Marca contenida como substring (cubre "bonarea" en "bonareadtm" raros).
-  for (const brand of sortedBrands) {
-    if (brand.length >= 4 && normalizedName.includes(brand)) {
-      return `logo_${brand}.gif`;
-    }
-  }
+  // Sin match por subcadena ni fuzzy: medido contra el listado nacional solo
+  // producían falsos positivos (BEROIL→Meroil, PETREM→Petrocat, "PASO
+  // HONROSO"→Repsol…), que además contaminaban las páginas /marca/*.
 
-  // 6. Fuzzy match con Fuse: primero la primera palabra, luego el nombre completo.
-  const firstWord = tokens[0];
-  let result = firstWord && firstWord.length >= 3 ? fuse.search(firstWord) : [];
-
-  if (
-    !result.length ||
-    typeof result[0].score !== "number" ||
-    result[0].score >= 0.35
-  ) {
-    result = fuse.search(normalizedName);
-  }
-
-  if (
-    result.length > 0 &&
-    typeof result[0].score === "number" &&
-    result[0].score < 0.35
-  ) {
-    return result[0].item.logo;
-  }
-
-  // 7. Fallback explícito: cooperativas/marcas locales sin logo propio.
+  // 5. Fallback explícito: cooperativas/marcas locales sin logo propio.
   return FALLBACK_LOGO;
 }

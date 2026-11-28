@@ -115,6 +115,49 @@ function parseLatLng(estacion) {
   return { lat, lng };
 }
 
+// "28/11/2026 17:46:46" (formato MITECO, hora peninsular) → ISO 8601 local.
+function fechaMitecoToIso(fecha) {
+  const m = String(fecha || "").match(
+    /^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/
+  );
+  if (!m) return undefined;
+  const [, d, mo, y, h, mi, s = "00"] = m;
+  return `${y}-${mo}-${d}T${h.padStart(2, "0")}:${mi}:${s}`;
+}
+
+const DIAS_SCHEMA = { L: "Mo", M: "Tu", X: "We", J: "Th", V: "Fr", S: "Sa", D: "Su" };
+
+// "L-V: 08:00-21:00; S: 09:00-14:00" → ["Mo-Fr 08:00-21:00", "Sa 09:00-14:00"].
+// Si algún tramo no se entiende devolvemos undefined: mejor omitir el campo
+// que publicar un openingHours inválido.
+export function horarioToOpeningHours(horario) {
+  const raw = String(horario || "").trim();
+  if (!raw) return undefined;
+  const out = [];
+  for (const tramo of raw.split(";")) {
+    const m = tramo
+      .trim()
+      .match(/^([LMXJVSD])(?:\s*-\s*([LMXJVSD]))?\s*:\s*(.+)$/i);
+    if (!m) return undefined;
+    const d1 = DIAS_SCHEMA[m[1].toUpperCase()];
+    const d2 = m[2] ? DIAS_SCHEMA[m[2].toUpperCase()] : null;
+    const dias = d2 && d2 !== d1 ? `${d1}-${d2}` : d1;
+    for (const franja of m[3].split(/\s+y\s+/i)) {
+      const f = franja.trim();
+      if (/^24\s*h$/i.test(f)) {
+        out.push(`${dias} 00:00-23:59`);
+        continue;
+      }
+      const h = f.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+      if (!h) return undefined;
+      out.push(
+        `${dias} ${h[1].padStart(2, "0")}:${h[2]}-${h[3].padStart(2, "0")}:${h[4]}`
+      );
+    }
+  }
+  return out.length ? out : undefined;
+}
+
 export function jsonLdGasStation(estacion, { url, fechaToma } = {}) {
   if (!estacion) return null;
   const rotulo = estacion["Rótulo"] || "Gasolinera";
@@ -135,7 +178,7 @@ export function jsonLdGasStation(estacion, { url, fechaToma } = {}) {
         unitText: "€/L",
       },
       availability: "https://schema.org/InStock",
-      validFrom: fechaToma || undefined,
+      validFrom: fechaMitecoToIso(fechaToma),
     };
   }).filter(Boolean);
 
@@ -158,7 +201,7 @@ export function jsonLdGasStation(estacion, { url, fechaToma } = {}) {
     geo: geo
       ? { "@type": "GeoCoordinates", latitude: geo.lat, longitude: geo.lng }
       : undefined,
-    openingHours: estacion.Horario || undefined,
+    openingHours: horarioToOpeningHours(estacion.Horario),
     makesOffer: offers.length ? offers : undefined,
   };
 }
@@ -250,7 +293,7 @@ export function jsonLdItemListProvincia(municipios, { provincia, url } = {}) {
       name: m?.Municipio || "Municipio",
       url: `${getSiteUrl()}/municipio/${encodeURIComponent(
         m?.IDMunicipio || ""
-      )}`,
+      )}${slugify(m?.Municipio || "") ? `/${slugify(m.Municipio)}` : ""}`,
     },
   }));
   return {

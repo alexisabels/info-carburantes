@@ -6,7 +6,7 @@
 import { slugify } from "../utils/slug";
 import {
   fetchProvinciasServer,
-  fetchMunicipiosPorProvinciaServer,
+  fetchMunicipiosConEstacionesServer,
 } from "./api-server";
 
 export async function getProvinciaContext(idProvincia) {
@@ -15,7 +15,14 @@ export async function getProvinciaContext(idProvincia) {
     (p) => String(p?.IDPovincia) === String(idProvincia)
   );
   if (!prov) {
-    return { idProvincia: String(idProvincia), nombre: "", slug: "", ccaa: "" };
+    return {
+      idProvincia: String(idProvincia),
+      nombre: "",
+      slug: "",
+      ccaa: "",
+      // Listado vacío = MITECO caído; no podemos afirmar que no exista.
+      apiDown: lista.length === 0,
+    };
   }
   const nombre = prov.Provincia || "";
   return {
@@ -27,5 +34,5 @@ export async function getProvinciaContext(idProvincia) {
 }
 
 export async function getMunicipiosOfProvincia(idProvincia) {
-  return await fetchMunicipiosPorProvinciaServer(idProvincia);
+  return await fetchMunicipiosConEstacionesServer(idProvincia);
 }

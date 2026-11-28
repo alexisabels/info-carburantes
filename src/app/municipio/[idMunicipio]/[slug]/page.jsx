@@ -1,4 +1,4 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import {
   fetchMunicipioCompletoServer,
   fetchProvinciasServer,
@@ -191,7 +191,7 @@ export default async function MunicipioListadoPage({ params }) {
   // Si el slug no coincide con el canónico, redirigimos con 308 para
   // que solo exista una URL indexable por municipio.
   if (ctx.canonicalSlug && slug !== ctx.canonicalSlug) {
-    redirect(`/municipio/${idMunicipio}/${ctx.canonicalSlug}`);
+    permanentRedirect(`/municipio/${idMunicipio}/${ctx.canonicalSlug}`);
   }
 
   const path = `/municipio/${idMunicipio}/${ctx.canonicalSlug || slug}`;

@@ -9,15 +9,9 @@ const withPWA = withPWAInit({
   // que un SW antiguo sirva páginas obsoletas.
   disable: !isProd,
   workboxOptions: {
-    // Permite que la primera carga de cualquier URL no precacheada caiga al
-    // index — equivalente al SPA fallback de la app Vite original.
-    navigateFallback: "/",
-    navigateFallbackDenylist: [
-      // Estas son páginas dinámicas SSR; no las queremos servir desde caché.
-      /^\/api\//,
-      /^\/sitemap\.xml/,
-      /^\/robots\.txt/,
-    ],
+    // Sin `navigateFallback`: "/" no está en el precache y Workbox lanzaba
+    // `non-precached-url` al evaluar el SW, que no llegaba a instalarse (ni
+    // caché de tiles ni de MITECO). Las páginas son SSR; no hay SPA fallback.
     runtimeCaching: [
       {
         // Tiles del mapa: caché agresiva, pesan poco y son inmutables por URL.

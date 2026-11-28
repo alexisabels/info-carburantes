@@ -1,6 +1,6 @@
 import {
   fetchProvinciasServer,
-  fetchMunicipiosPorProvinciaServer,
+  fetchMunicipiosConEstacionesServer,
 } from "../lib/api-server";
 import { slugify } from "../utils/slug";
 import { getSiteUrl } from "../lib/site";
@@ -137,7 +137,9 @@ export default async function sitemap() {
   for (let i = 0; i < provinciaIds.length; i += CONCURRENCY) {
     const batch = provinciaIds.slice(i, i + CONCURRENCY);
     const results = await Promise.all(
-      batch.map((id) => fetchMunicipiosPorProvinciaServer(id))
+      // Solo municipios con estaciones (el resto son 404). Si una provincia
+      // falla la omitimos en esta regeneración en vez de tumbar el sitemap.
+      batch.map((id) => fetchMunicipiosConEstacionesServer(id).catch(() => []))
     );
     for (const lista of results) {
       for (const m of lista || []) {

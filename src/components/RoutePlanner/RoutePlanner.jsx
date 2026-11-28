@@ -281,6 +281,7 @@ const RoutePlanner = () => {
   const [allStations, setAllStations] = useState(null);
   const [loadingStations, setLoadingStations] = useState(false);
   const [stationsError, setStationsError] = useState(null);
+  const [stationsRetry, setStationsRetry] = useState(0);
 
   const [viewMode, setViewMode] = useState("list");
   const [isDesktop, setIsDesktop] = useState(() => {
@@ -398,7 +399,7 @@ const RoutePlanner = () => {
     return () => {
       cancelled = true;
     };
-  }, [route, allStations]);
+  }, [route, allStations, stationsRetry]);
 
   // Estaciones a lo largo de la ruta base, con métricas. Memo pesado
   // (12k×1k = millones de comparaciones, <200ms) que solo se recalcula
@@ -516,6 +517,9 @@ const RoutePlanner = () => {
   // estado para mantener la URL coherente.
   useEffect(() => {
     if (selectedBrands.size === 0) return;
+    // Hasta que no hay estaciones cargadas no sabemos qué marcas existen:
+    // podar antes borraba el `?brands=` de un enlace compartido.
+    if (!route || !Array.isArray(allStations)) return;
     const validIds = new Set(availableBrands.map((b) => b.id));
     let mutated = false;
     const next = new Set();
@@ -524,7 +528,7 @@ const RoutePlanner = () => {
       else mutated = true;
     }
     if (mutated) setSelectedBrands(next);
-  }, [availableBrands, selectedBrands]);
+  }, [availableBrands, selectedBrands, route, allStations]);
 
   // Lista filtrada y ordenada para mostrar.
   const visibleStations = useMemo(() => {
@@ -804,7 +808,7 @@ const RoutePlanner = () => {
                 gasolineras" — sería un dato falso (todavía no sabemos
                 cuántas hay). Mostramos un skeleton con el mismo layout
                 para no saltar el banner cuando llegue el dato. */}
-            {!allStations || loadingStations ? (
+            {stationsError ? null : !allStations || loadingStations ? (
               <div className="rutestats__item rutestats__item--loading">
                 <span
                   className="rutestats__num rutestats__num--skeleton"
@@ -960,9 +964,16 @@ const RoutePlanner = () => {
                   <span>Buscando gasolineras en tu ruta…</span>
                 </>
               ) : (
-                <span>
-                  No hemos podido cargar las gasolineras. Inténtalo de nuevo.
-                </span>
+                <>
+                  <span>No hemos podido cargar las gasolineras.</span>
+                  <button
+                    type="button"
+                    className="empty__action"
+                    onClick={() => setStationsRetry((n) => n + 1)}
+                  >
+                    Reintentar
+                  </button>
+                </>
               )}
             </div>
           )}
