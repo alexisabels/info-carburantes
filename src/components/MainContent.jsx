@@ -25,7 +25,7 @@ import { reverseGeocode } from "../utils/geocoder";
 import { getLowestPrices } from "../utils/getLowestPrices";
 import { fuelShortLabel } from "../utils/fuelLabels";
 import { DEFAULT_FILTERS } from "./FilterBar/FilterBar";
-import { normalizeFilters } from "../utils/stationFilters";
+import { normalizeFilters, filterStations } from "../utils/stationFilters";
 import { absoluteUrl } from "../lib/site";
 import "./MainContent.css";
 
@@ -823,7 +823,11 @@ const MainContent = ({ initialData = null, mode = null }) => {
     const fechaLine = fechaActualizacion
       ? `Actualizado el ${fechaActualizacion}.`
       : null;
-    const lowest = getLowestPrices(listadoPrecios);
+    // Mínimos sobre lo que el usuario ve (filtros activos, sin restringidas
+    // por defecto), igual que la lista y el mapa.
+    const lowest = getLowestPrices(
+      filterStations(listadoPrecios, filters, null)
+    );
     const tieneAlguno = Object.values(lowest).some((v) => v !== null);
     const fmt = (n) =>
       typeof n === "number" ? `${n.toFixed(3).replace(".", ",")} €/L` : null;
