@@ -46,11 +46,6 @@ const GasolineraTable = ({
   // por defecto excluimos restringidas, que es lo que pidió el usuario).
   const [filters, setFilters] = useState(() => ({ ...DEFAULT_FILTERS }));
 
-  const lowestPrices = useMemo(
-    () => getLowestPrices(listadoPrecios || []),
-    [listadoPrecios]
-  );
-
   // ---- Opciones disponibles a partir del propio listado (no deducimos)
   // Marcas presentes con conteo.
   const availableBrands = useMemo(() => {
@@ -141,6 +136,14 @@ const GasolineraTable = ({
       return true;
     });
   }, [listadoPrecios, filters, selectedFuel]);
+
+  // "Mejor precio" se calcula sobre lo que se ve: si la más barata es una
+  // cooperativa restringida (oculta por defecto), la etiqueta se la lleva la
+  // más barata de las visibles en vez de no aparecer en ninguna.
+  const lowestPrices = useMemo(
+    () => getLowestPrices(filteredGasolineras),
+    [filteredGasolineras]
+  );
 
   // ---- Ordenación
   const sortedGasolineras = useMemo(() => {

@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 // añaden campos nuevos), conviene versionar la clave para evitar mezclar
 // estructuras antiguas con nuevas.
 const STORAGE_KEY = "favorites";
+// Evento propio para sincronizar instancias del hook en la MISMA pestaña
+// ("storage" solo llega a las demás).
+const CHANGE_EVENT = "favorites:change";
 
 // Tope defensivo: 100 favoritos cubre con holgura cualquier uso real y evita
 // que localStorage crezca sin límite. El más reciente queda en la posición 0;
@@ -82,8 +85,13 @@ export function useFavorites() {
       if (event.key && event.key !== STORAGE_KEY) return;
       setFavorites(readStorage());
     };
+    const handleLocal = () => setFavorites(readStorage());
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    window.addEventListener(CHANGE_EVENT, handleLocal);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener(CHANGE_EVENT, handleLocal);
+    };
   }, []);
 
   const isFavorite = useCallback(
@@ -95,31 +103,40 @@ export function useFavorites() {
     [favorites]
   );
 
-  const addFavorite = useCallback((station) => {
-    const compact = toCompactStation(station);
-    if (!compact) return;
-    setFavorites((prev) => {
-      // Si ya existe lo movemos al frente (LRU): así el usuario percibe que
-      // su favorito reciente "sube".
-      const filtered = prev.filter((fav) => fav.ideess !== compact.ideess);
-      const next = [compact, ...filtered].slice(0, MAX_FAVORITES);
-      writeStorage(next);
-      return next;
-    });
+  // Cada botón de favorito monta su propia instancia del hook, así que las
+  // mutaciones parten SIEMPRE de lo que hay en localStorage (no del estado
+  // local, que puede estar obsoleto) y avisan al resto con un evento.
+  const commit = useCallback((next) => {
+    writeStorage(next);
+    setFavorites(next);
+    if (isBrowser) window.dispatchEvent(new Event(CHANGE_EVENT));
   }, []);
 
-  const removeFavorite = useCallback((id) => {
-    if (id === undefined || id === null) return;
-    const target = String(id);
-    setFavorites((prev) => {
-      const next = prev.filter((fav) => fav.ideess !== target);
-      // Sólo escribimos si hubo cambio para evitar disparar el evento storage
-      // a otras pestañas innecesariamente.
-      if (next.length === prev.length) return prev;
-      writeStorage(next);
-      return next;
-    });
-  }, []);
+  const addFavorite = useCallback(
+    (station) => {
+      const compact = toCompactStation(station);
+      if (!compact) return;
+      // Si ya existe lo movemos al frente (LRU): así el usuario percibe que
+      // su favorito reciente "sube".
+      const filtered = readStorage().filter(
+        (fav) => fav.ideess !== compact.ideess
+      );
+      commit([compact, ...filtered].slice(0, MAX_FAVORITES));
+    },
+    [commit]
+  );
+
+  const removeFavorite = useCallback(
+    (id) => {
+      if (id === undefined || id === null) return;
+      const target = String(id);
+      const current = readStorage();
+      const next = current.filter((fav) => fav.ideess !== target);
+      if (next.length === current.length) return;
+      commit(next);
+    },
+    [commit]
+  );
 
   const toggleFavorite = useCallback(
     (station) => {
@@ -135,11 +152,8 @@ export function useFavorites() {
   );
 
   const clearFavorites = useCallback(() => {
-    setFavorites(() => {
-      writeStorage([]);
-      return [];
-    });
-  }, []);
+    commit([]);
+  }, [commit]);
 
   return {
     favorites,

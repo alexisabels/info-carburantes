@@ -146,38 +146,60 @@ export const isOpenNow = (horario, now = new Date()) => {
   if (segments.length === 0) return null;
 
   const today = now.getDay(); // 0 = domingo
+  const yesterday = (today + 6) % 7;
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
-  let matchedToday = false;
+  let allParsed = true;
   let determinable = false;
+  let closedToday = false;
 
   for (const segment of segments) {
     const parsed = parseSegment(segment);
-    if (!parsed) continue;
+    if (!parsed) {
+      allParsed = false;
+      continue;
+    }
     determinable = true;
     const days = expandDays(parsed.dias);
-    if (!days.includes(today)) continue;
-    matchedToday = true;
+    const isToday = days.includes(today);
+    const isYesterday = days.includes(yesterday);
+    if (!isToday && !isYesterday) continue;
 
     for (const franja of parsed.franjas) {
-      if (/^24\s*h$/i.test(franja)) return true;
-      if (/^cerrado$/i.test(franja)) return false;
+      if (/^24\s*h$/i.test(franja)) {
+        if (isToday) return true;
+        continue;
+      }
+      if (/^cerrado$/i.test(franja)) {
+        if (isToday) closedToday = true;
+        continue;
+      }
       const m = franja.match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/);
-      if (!m) continue;
+      if (!m) {
+        allParsed = false;
+        continue;
+      }
       const start = toMinutes(m[1]);
       const end = toMinutes(m[2]);
-      if (start === null || end === null) continue;
-      // Soporta cruces de medianoche (start > end).
-      if (start <= end) {
-        if (nowMinutes >= start && nowMinutes < end) return true;
-      } else if (nowMinutes >= start || nowMinutes < end) {
-        return true;
+      if (start === null || end === null) {
+        allParsed = false;
+        continue;
+      }
+      if (start < end) {
+        if (isToday && nowMinutes >= start && nowMinutes < end) return true;
+      } else {
+        // Cruce de medianoche: el turno de HOY cuenta desde `start`; la
+        // madrugada (antes de `end`) pertenece al turno que empezó AYER.
+        if (isToday && nowMinutes >= start) return true;
+        if (isYesterday && nowMinutes < end) return true;
       }
     }
   }
 
   if (!determinable) return null;
-  // Hubo segmentos parseables pero ninguna franja activa: cerrado si al menos
-  // un segmento aplicaba a hoy; indeterminable si ningún segmento cubría el día.
-  return matchedToday ? false : null;
+  if (closedToday) return false;
+  // Ninguna franja activa. Si entendimos todo el horario, está cerrada
+  // (incluye días que el horario ni menciona, p. ej. domingo en "L-S: …").
+  // Si algún tramo no se pudo leer, preferimos no afirmar nada.
+  return allParsed ? false : null;
 };

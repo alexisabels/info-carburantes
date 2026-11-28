@@ -426,5 +426,14 @@ export const fetchHistoricoMunicipio = async (
     }
   })();
   histInflight.set(cacheKey, promise);
+  // Si quien lanzó la petición la cancela (cambio de rango), que el siguiente
+  // consumidor no herede una promesa que va a rechazar con "cancelado".
+  signal?.addEventListener(
+    "abort",
+    () => {
+      if (histInflight.get(cacheKey) === promise) histInflight.delete(cacheKey);
+    },
+    { once: true }
+  );
   return promise;
 };

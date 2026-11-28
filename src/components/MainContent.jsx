@@ -224,7 +224,39 @@ const MainContent = ({ initialData = null, mode = null }) => {
             ? initialSnapshot?.scope || "home"
             : "home";
 
-  const seedSnapshot = !initialData && urlSuggestsResults ? initialSnapshot : null;
+  // Solo sembramos desde el snapshot si de verdad corresponde a esta vista:
+  // mismo tipo de búsqueda, con resultados y —si la URL trae ?lat&lng— para
+  // esa misma posición. Si no, /cerca mostraba la zona anterior (o se quedaba
+  // en blanco con un snapshot vacío) sin lanzar ninguna búsqueda.
+  const snapshotMatchesView = (() => {
+    if (initialData || !urlSuggestsResults || !initialSnapshot) return false;
+    if (initialSnapshot.scope !== initialScope) return false;
+    if (
+      !Array.isArray(initialSnapshot.listadoPrecios) ||
+      initialSnapshot.listadoPrecios.length === 0
+    ) {
+      return false;
+    }
+    if (initialScope === "near" && typeof window !== "undefined") {
+      const qp = new URLSearchParams(window.location.search);
+      if (qp.has("lat") || qp.has("lng")) {
+        const qLat = parseFloat(qp.get("lat"));
+        const qLng = parseFloat(qp.get("lng"));
+        const pos = initialSnapshot.userPos;
+        if (
+          !pos ||
+          !Number.isFinite(qLat) ||
+          !Number.isFinite(qLng) ||
+          Number(pos.lat).toFixed(4) !== qLat.toFixed(4) ||
+          Number(pos.lng).toFixed(4) !== qLng.toFixed(4)
+        ) {
+          return false;
+        }
+      }
+    }
+    return true;
+  })();
+  const seedSnapshot = snapshotMatchesView ? initialSnapshot : null;
 
   const [provinciaSeleccionada, setProvinciaSeleccionada] = useState(
     seedSnapshot?.provinciaSeleccionada || null
@@ -340,6 +372,9 @@ const MainContent = ({ initialData = null, mode = null }) => {
 
   useEffect(() => {
     if (scope === "home") return;
+    // Sin resultados no hay nada que restaurar (y evita que `goHome` deje un
+    // snapshot vacío justo después de limpiarlo).
+    if (!listadoPrecios || listadoPrecios.length === 0) return;
     writeSnapshot({
       scope,
       sortBy,
@@ -610,6 +645,7 @@ const MainContent = ({ initialData = null, mode = null }) => {
       // lo usamos para mostrar "Cerca de Calle X" en vez de coords crudas.
       // Lo disparamos siempre que NO tengamos un label explícito (GPS sin
       // etiqueta o link compartido `/cerca?lat&lng` sin q).
+      let reverseLabel = null;
       if (!resolvedLabel) {
         reverseGeocode(location.lat, location.lng)
           .then((g) => {
@@ -619,6 +655,7 @@ const MainContent = ({ initialData = null, mode = null }) => {
               isMountedRef.current &&
               requestId === nearMeRequestIdRef.current
             ) {
+              reverseLabel = g.label;
               setSearchOriginLabel(g.label);
             }
           })
@@ -632,7 +669,10 @@ const MainContent = ({ initialData = null, mode = null }) => {
         return;
       }
       setUserPos({ lat: location.lat, lng: location.lng });
-      const finalLabel = resolvedLabel || (preset ? null : "Mi ubicación");
+      // El geocoder suele responder antes que el listado nacional: no pisamos
+      // su dirección con el genérico "Mi ubicación".
+      const finalLabel =
+        resolvedLabel || reverseLabel || (preset ? null : "Mi ubicación");
       setSearchOriginLabel(finalLabel);
       // Para búsquedas vía GPS sin preset también sincronizamos la URL una
       // vez tenemos coords resueltas, para que el botón Compartir genere un
@@ -830,12 +870,16 @@ const MainContent = ({ initialData = null, mode = null }) => {
     }
 
     if (scope === "near") {
-      const origen = searchOriginLabel || "tu zona";
+      // "Mi ubicación" no significa nada para quien recibe el enlace.
+      const origen =
+        searchOriginLabel && searchOriginLabel !== "Mi ubicación"
+          ? searchOriginLabel
+          : "esta zona";
       const totalLine =
         listadoPrecios.length > 0
           ? `${listadoPrecios.length} ${
               listadoPrecios.length === 1
-                ? "gasolinera"
+                ? "gasolinera cerca"
                 : `gasolineras más cercanas`
             } a ${origen}.`
           : `Gasolineras cerca de ${origen}.`;

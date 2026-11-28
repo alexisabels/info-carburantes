@@ -311,7 +311,7 @@ function SortDropdown({ value, onChange, options }) {
       {open && (
         <ul className="fsort__menu" role="listbox">
           {options.map((opt) => (
-            <li key={opt}>
+            <li key={opt} role="presentation">
               <button
                 type="button"
                 role="option"
@@ -633,12 +633,11 @@ export default function FilterBar({
         </div>
 
         {tokens.length > 0 && (
-          <div className="fbar__active" role="list" aria-label="Filtros activos">
+          <div className="fbar__active" role="group" aria-label="Filtros activos">
             {tokens.map((t) => (
               <button
                 key={t.key}
                 type="button"
-                role="listitem"
                 className="ftoken"
                 onClick={() => onRemoveToken(t)}
                 aria-label={`Quitar filtro: ${t.label}`}
