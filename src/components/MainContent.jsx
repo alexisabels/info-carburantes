@@ -24,6 +24,8 @@ import { getUserLocation, calculateDistance } from "../utils/locationUtils";
 import { reverseGeocode } from "../utils/geocoder";
 import { getLowestPrices } from "../utils/getLowestPrices";
 import { fuelShortLabel } from "../utils/fuelLabels";
+import { DEFAULT_FILTERS } from "./FilterBar/FilterBar";
+import { normalizeFilters } from "../utils/stationFilters";
 import { absoluteUrl } from "../lib/site";
 import "./MainContent.css";
 
@@ -307,7 +309,12 @@ const MainContent = ({ initialData = null, mode = null }) => {
   const [searchOriginLabel, setSearchOriginLabel] = useState(
     seedSnapshot?.searchOriginLabel || null
   );
-  const [onlyOpen, setOnlyOpen] = useState(!!seedSnapshot?.onlyOpen);
+  // Filtros de la lista (marcas, servicios, acceso, horario…). Viven aquí
+  // para que el mapa aplique los mismos y sobrevivan al alternar Lista↔Mapa.
+  const [filters, setFilters] = useState(() =>
+    normalizeFilters(seedSnapshot?.filters)
+  );
+  const resetFilters = () => setFilters({ ...DEFAULT_FILTERS });
   const [loadError, setLoadError] = useState(false);
   const [showAllFavs, setShowAllFavs] = useState(false);
   const [isDesktop, setIsDesktop] = useState(() => {
@@ -379,7 +386,7 @@ const MainContent = ({ initialData = null, mode = null }) => {
       scope,
       sortBy,
       viewMode,
-      onlyOpen,
+      filters,
       userPos: userPos
         ? { lat: userPos.lat, lng: userPos.lng, t: Date.now() }
         : null,
@@ -394,7 +401,7 @@ const MainContent = ({ initialData = null, mode = null }) => {
     scope,
     sortBy,
     viewMode,
-    onlyOpen,
+    filters,
     userPos,
     searchOriginLabel,
     provinciaSeleccionada,
@@ -498,7 +505,7 @@ const MainContent = ({ initialData = null, mode = null }) => {
       setLoadingPrecios(true);
       setListadoPrecios([]);
       setMunicipioSeleccionado(null);
-      setOnlyOpen(false);
+      setFilters({ ...DEFAULT_FILTERS });
       setSortBy("price");
       setViewMode("list");
 
@@ -752,7 +759,7 @@ const MainContent = ({ initialData = null, mode = null }) => {
     setSortBy("price");
     setViewMode("list");
     setUserPos(null);
-    setOnlyOpen(false);
+    resetFilters();
     router.push("/municipio");
   };
 
@@ -774,7 +781,7 @@ const MainContent = ({ initialData = null, mode = null }) => {
     setLoadingPrecios(false);
     setNearMePhase(null);
     setNearMeError(null);
-    setOnlyOpen(false);
+    resetFilters();
     clearSnapshot();
     router.push("/");
   };
@@ -1308,8 +1315,8 @@ const MainContent = ({ initialData = null, mode = null }) => {
               isNearMeMode={scope === "near"}
               sortBy={sortBy}
               onSort={setSortBy}
-              onlyOpen={onlyOpen}
-              onOnlyOpenChange={setOnlyOpen}
+              filters={filters}
+              onFiltersChange={setFilters}
             />
           )}
 
@@ -1318,7 +1325,7 @@ const MainContent = ({ initialData = null, mode = null }) => {
               listadoPrecios={listadoPrecios}
               selectedFuel={effectiveFuel}
               userPos={scope === "near" ? userPos : null}
-              onlyOpen={onlyOpen}
+              filters={filters}
             />
           )}
 

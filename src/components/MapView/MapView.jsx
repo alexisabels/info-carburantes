@@ -16,7 +16,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import "leaflet/dist/leaflet.css";
 import { getLowestPrices } from "../../utils/getLowestPrices";
-import { isOpenNow } from "../../utils/formatHorario";
+import { filterStations } from "../../utils/stationFilters";
+import { DEFAULT_FILTERS } from "../FilterBar/FilterBar";
 import { getLogoForGasolinera } from "../../utils/logoUtils";
 import {
   noPriceLabel,
@@ -164,7 +165,7 @@ const MapView = ({
   listadoPrecios,
   selectedFuel,
   userPos,
-  onlyOpen = false,
+  filters = DEFAULT_FILTERS,
   onRequestLocation,
 }) => {
   const router = useRouter();
@@ -174,31 +175,26 @@ const MapView = ({
   // <Popup> anclado al marker, y `selectedId` no se usa.
   const [selectedId, setSelectedId] = useState(null);
 
-  const lowestPrices = useMemo(
-    () => getLowestPrices(listadoPrecios || []),
-    [listadoPrecios]
+  // Mismo predicado que la lista: lo que se ve en el mapa es lo que se ve en
+  // la lista (restringidas ocultas por defecto, marcas, horario…).
+  const visible = useMemo(
+    () => filterStations(listadoPrecios, filters, selectedFuel),
+    [listadoPrecios, filters, selectedFuel]
   );
 
+  // El pin verde de "más barata" se calcula sobre lo visible.
+  const lowestPrices = useMemo(() => getLowestPrices(visible), [visible]);
+
   const stations = useMemo(() => {
-    return (listadoPrecios || [])
+    return visible
       .map((s) => {
         const lat = parseFloat(String(s.Latitud).replace(",", "."));
         const lng = parseFloat(String(s["Longitud (WGS84)"]).replace(",", "."));
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
         return { ...s, _lat: lat, _lng: lng };
       })
-      .filter(Boolean)
-      .filter((s) => {
-        if (
-          hidesStationsWithoutPrice(selectedFuel) &&
-          !hasFuelPrice(s, selectedFuel)
-        ) {
-          return false;
-        }
-        if (!onlyOpen) return true;
-        return isOpenNow(s.Horario) !== false;
-      });
-  }, [listadoPrecios, onlyOpen, selectedFuel]);
+      .filter(Boolean);
+  }, [visible]);
 
   const points = useMemo(() => {
     const ps = stations.map((s) => [s._lat, s._lng]);
@@ -237,9 +233,9 @@ const MapView = ({
     return (
       <div className="empty">
         <div className="empty__title">Nada que mostrar en el mapa</div>
-        {onlyOpen && (
+        {visible.length === 0 && (listadoPrecios || []).length > 0 && (
           <div className="empty__hint">
-            Desactiva el filtro <em>Abierto ahora</em> y vuelve a probar.
+            Ningún resultado con los filtros activos. Relájalos desde la lista.
           </div>
         )}
       </div>
