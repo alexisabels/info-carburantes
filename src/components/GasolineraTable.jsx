@@ -12,7 +12,12 @@ import FilterBar, {
   SERVICE_DEFS,
   FUEL_DEFS,
 } from "./FilterBar/FilterBar";
-import { fuelShortLabel, noPriceLabel } from "../utils/fuelLabels";
+import {
+  fuelShortLabel,
+  noPriceLabel,
+  hidesStationsWithoutPrice,
+  hasFuelPrice,
+} from "../utils/fuelLabels";
 
 const collator = new Intl.Collator("es", { sensitivity: "base" });
 
@@ -84,7 +89,11 @@ const GasolineraTable = ({
   const filteredGasolineras = useMemo(() => {
     if (!listadoPrecios?.length) return [];
 
+    const onlyWithPrice = hidesStationsWithoutPrice(selectedFuel);
+
     return listadoPrecios.filter((e) => {
+      if (onlyWithPrice && !hasFuelPrice(e, selectedFuel)) return false;
+
       // Marcas: si hay selección, solo las marcadas.
       if (filters.brands.length > 0) {
         const r = (e["Rótulo"] || "").trim();
@@ -131,7 +140,7 @@ const GasolineraTable = ({
 
       return true;
     });
-  }, [listadoPrecios, filters]);
+  }, [listadoPrecios, filters, selectedFuel]);
 
   // ---- Ordenación
   const sortedGasolineras = useMemo(() => {
@@ -201,7 +210,11 @@ const GasolineraTable = ({
   const buildHref = (gasolinera) =>
     `/gasolinera/${gasolinera.IDMunicipio}/${gasolinera.IDEESS}`;
 
-  const totalSinFiltros = listadoPrecios.length;
+  // Con AdBlue el universo son solo las estaciones que lo venden; si no, el
+  // contador diría "244 gasolineras" encima de una lista de 34.
+  const totalSinFiltros = hidesStationsWithoutPrice(selectedFuel)
+    ? listadoPrecios.filter((e) => hasFuelPrice(e, selectedFuel)).length
+    : listadoPrecios.length;
   const totalVisible = sortedGasolineras.length;
 
   // FilterBar trabaja con sort = { by }; traducimos al string que MainContent
@@ -227,15 +240,22 @@ const GasolineraTable = ({
   );
 
   if (totalVisible === 0) {
+    const sinAdblue =
+      hidesStationsWithoutPrice(selectedFuel) &&
+      !listadoPrecios.some((e) => hasFuelPrice(e, selectedFuel));
     return (
       <section aria-label="Listado de gasolineras">
         {renderFilterBar(0)}
         <div className="empty">
           <div className="empty__title">
-            Ningún resultado con estos filtros
+            {sinAdblue
+              ? "Ninguna gasolinera declara AdBlue en surtidor aquí"
+              : "Ningún resultado con estos filtros"}
           </div>
           <div className="empty__hint">
-            Prueba a relajar alguno o púlsalo para quitarlo.
+            {sinAdblue
+              ? "Prueba en un municipio cercano o con «Cerca de mí»."
+              : "Prueba a relajar alguno o púlsalo para quitarlo."}
           </div>
           <button
             type="button"

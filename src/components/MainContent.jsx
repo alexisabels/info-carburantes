@@ -103,6 +103,7 @@ const FUEL_OPTIONS = [
   { id: "Precio Gasolina 98 E5", label: "Gasolina 98", hint: "Octanaje alto" },
   { id: "Precio Gasoleo A", label: "Diésel", hint: "Gasóleo A" },
   { id: "Precio Gasoleo Premium", label: "Diésel +", hint: "Gasóleo premium" },
+  { id: "Precio Adblue", label: "AdBlue", hint: "En surtidor" },
 ];
 const VALID_FUELS = new Set(FUEL_OPTIONS.map((f) => f.id));
 const FUEL_LABEL = Object.fromEntries(

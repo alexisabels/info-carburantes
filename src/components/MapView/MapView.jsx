@@ -18,7 +18,11 @@ import "leaflet/dist/leaflet.css";
 import { getLowestPrices } from "../../utils/getLowestPrices";
 import { isOpenNow } from "../../utils/formatHorario";
 import { getLogoForGasolinera } from "../../utils/logoUtils";
-import { noPriceLabel } from "../../utils/fuelLabels";
+import {
+  noPriceLabel,
+  hidesStationsWithoutPrice,
+  hasFuelPrice,
+} from "../../utils/fuelLabels";
 import { useTheme } from "../../hooks/useTheme";
 import { buildDirectionsHref } from "../../utils/mapsLinks";
 import "./MapView.css";
@@ -185,10 +189,16 @@ const MapView = ({
       })
       .filter(Boolean)
       .filter((s) => {
+        if (
+          hidesStationsWithoutPrice(selectedFuel) &&
+          !hasFuelPrice(s, selectedFuel)
+        ) {
+          return false;
+        }
         if (!onlyOpen) return true;
         return isOpenNow(s.Horario) !== false;
       });
-  }, [listadoPrecios, onlyOpen]);
+  }, [listadoPrecios, onlyOpen, selectedFuel]);
 
   const points = useMemo(() => {
     const ps = stations.map((s) => [s._lat, s._lng]);

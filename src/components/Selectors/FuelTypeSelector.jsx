@@ -5,10 +5,11 @@ import { useEffect, useRef } from "react";
 import "./FuelTypeSelector.css";
 
 const FUEL_TYPES = [
-  { id: "Precio Gasoleo A", label: "Diésel", short: "D", icon: "D" },
-  { id: "Precio Gasoleo Premium", label: "Diésel +", short: "D+", icon: "D+" },
-  { id: "Precio Gasolina 95 E5", label: "Gasolina 95", short: "G95", icon: "95" },
-  { id: "Precio Gasolina 98 E5", label: "Gasolina 98", short: "G98", icon: "98" },
+  { id: "Precio Gasoleo A", label: "Diésel", short: "Diésel", icon: "D" },
+  { id: "Precio Gasoleo Premium", label: "Diésel +", short: "Diésel +", icon: "D+" },
+  { id: "Precio Gasolina 95 E5", label: "Gasolina 95", short: "95", icon: "95" },
+  { id: "Precio Gasolina 98 E5", label: "Gasolina 98", short: "98", icon: "98" },
+  { id: "Precio Adblue", label: "AdBlue", short: "AdBlue", icon: "Ad" },
 ];
 
 const STORAGE_KEY = "fuel.preferred";
@@ -70,13 +71,23 @@ const FuelTypeSelector = ({ selectedFuel, onSelectFuel }) => {
             aria-checked={isActive}
             aria-pressed={isActive}
             title={fuel.label}
+            aria-label={fuel.label}
             onClick={() => onSelectFuel(fuel.id)}
             className="fuel-selector__btn"
           >
             <span className="fuel-selector__icon" aria-hidden="true">
               {fuel.icon}
             </span>
-            <span className="fuel-selector__label">{fuel.label}</span>
+            <span className="fuel-selector__label fuel-selector__label--full">
+              {fuel.label}
+            </span>
+            {/* Móvil estrecho: etiqueta corta para que quepan los cinco sin scroll. */}
+            <span
+              className="fuel-selector__label fuel-selector__label--short"
+              aria-hidden="true"
+            >
+              {fuel.short}
+            </span>
           </button>
         );
       })}

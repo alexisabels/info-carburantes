@@ -52,8 +52,22 @@
   white-space: nowrap;
 }
 
+.fuel-selector .fuel-selector__label--short {
+  display: none;
+}
+
 @media (max-width: 480px) {
-  .fuel-selector .fuel-selector__icon {
+  .fuel-selector .fuel-selector__icon,
+  .fuel-selector .fuel-selector__label--full {
     display: none;
+  }
+
+  .fuel-selector .fuel-selector__label--short {
+    display: inline;
+  }
+
+  .fuel-selector .fuel-selector__btn {
+    padding-left: 8px;
+    padding-right: 8px;
   }
 }

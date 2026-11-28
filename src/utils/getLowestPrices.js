@@ -3,6 +3,7 @@ const FUEL_KEYS = [
   "Precio Gasoleo Premium",
   "Precio Gasolina 95 E5",
   "Precio Gasolina 98 E5",
+  "Precio Adblue",
 ];
 
 const parsePrice = (rawValue) => {
@@ -21,6 +22,7 @@ export const getLowestPrices = (precios) => {
     "Precio Gasoleo Premium": null,
     "Precio Gasolina 95 E5": null,
     "Precio Gasolina 98 E5": null,
+    "Precio Adblue": null,
   };
 
   if (!Array.isArray(precios) || precios.length === 0) {

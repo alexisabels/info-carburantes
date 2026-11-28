@@ -12,6 +12,20 @@ const FUEL_SHORT_LABEL = {
   "Precio Gasoleo Premium": "diésel +",
   "Precio Gasolina 95 E5": "gasolina 95",
   "Precio Gasolina 98 E5": "gasolina 98",
+  "Precio Adblue": "AdBlue",
+};
+
+// AdBlue lo vende una minoría de estaciones: al elegirlo, los listados y
+// mapas ocultan las que no lo declaran en vez de mandarlas al final.
+export const ADBLUE_FUEL = "Precio Adblue";
+
+export const hidesStationsWithoutPrice = (fuelId) => fuelId === ADBLUE_FUEL;
+
+export const hasFuelPrice = (station, fuelId) => {
+  const raw = station?.[fuelId];
+  if (raw === undefined || raw === null) return false;
+  const n = parseFloat(String(raw).trim().replace(",", "."));
+  return Number.isFinite(n) && n > 0;
 };
 
 export const fuelShortLabel = (fuelId) =>

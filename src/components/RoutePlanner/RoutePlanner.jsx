@@ -25,7 +25,11 @@ import {
   getUserLocationRobust,
   GEO_ERROR_CODES,
 } from "../../utils/locationUtils";
-import { noPriceLabel } from "../../utils/fuelLabels";
+import {
+  noPriceLabel,
+  hidesStationsWithoutPrice,
+  hasFuelPrice,
+} from "../../utils/fuelLabels";
 import "./RoutePlanner.css";
 
 const RouteMap = dynamic(() => import("./RouteMap"), {
@@ -44,6 +48,7 @@ const VALID_FUELS = new Set([
   "Precio Gasolina 98 E5",
   "Precio Gasoleo A",
   "Precio Gasoleo Premium",
+  "Precio Adblue",
 ]);
 const DEFAULT_FUEL = "Precio Gasolina 95 E5";
 
@@ -524,6 +529,9 @@ const RoutePlanner = () => {
   // Lista filtrada y ordenada para mostrar.
   const visibleStations = useMemo(() => {
     let arr = alongRoute.stations;
+    if (hidesStationsWithoutPrice(selectedFuel)) {
+      arr = arr.filter((s) => hasFuelPrice(s, selectedFuel));
+    }
     if (selectedBrands.size > 0) {
       arr = arr.filter((s) => {
         const id = stationBrand(s);
