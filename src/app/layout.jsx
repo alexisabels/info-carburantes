@@ -92,7 +92,9 @@ export default function RootLayout({ children }) {
   const websiteJsonLd = jsonLdWebSite();
   const orgJsonLd = jsonLdOrganization();
   return (
-    <html lang="es" className={geist.variable}>
+    // suppressHydrationWarning: THEME_BOOTSTRAP añade `data-theme` a <html>
+    // antes de hidratar, y sin esto React avisa de un desajuste en cada carga.
+    <html lang="es" className={geist.variable} suppressHydrationWarning>
       <head>
         {/* Pre-paint theme switch — debe ir antes del primer render del DOM. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
