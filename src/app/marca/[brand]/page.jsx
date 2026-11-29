@@ -19,11 +19,11 @@ import { absoluteUrl } from "../../../lib/site";
 //
 // `dynamicParams=true` mantiene compatibilidad por si llega una ruta de
 // marca añadida en KNOWN_BRANDS después del último build (ISR on-demand).
-// `revalidate=3600` regenera los HTML cada hora reaprovechando el subset
-// cacheado, así que aunque la página esté pre-renderizada los precios se
-// refrescan dentro de la SLA del MITECO.
+// `revalidate` diario: la página NO muestra precios, solo el listado de
+// estaciones por provincia, que cambia muy poco. Regenerarla cada hora
+// (22 marcas × 24 h, con HTML de cientos de KB) solo quemaba escrituras ISR.
 export const dynamicParams = true;
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export function generateStaticParams() {
   return KNOWN_BRANDS.map((b) => ({ brand: b.id }));

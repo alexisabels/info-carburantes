@@ -230,16 +230,16 @@ async function buildBrandSubset(brandId) {
   return { fecha, stations };
 }
 
-// Cache namespaced por marca con TTL de 1 h (mayor que `revalidate=3600` de
-// la página). Las páginas con `revalidate` reusan este cache, así que la
-// ganancia entre invocaciones es real incluso sin warm container.
+// Cache namespaced por marca con TTL diario, igual que el `revalidate` de la
+// página: el subset no lleva precios, así que refrescarlo cada hora solo
+// gastaba escrituras del data cache (cuentan como ISR Writes en Vercel).
 export const fetchEstacionesPorMarcaServer = cache(async (brandId) => {
   if (!brandId) return { fecha: "", stations: [] };
   const safeId = String(brandId).toLowerCase();
   const getCached = unstable_cache(
     () => buildBrandSubset(safeId),
     ["brand-subset", safeId],
-    { revalidate: 3600, tags: [`brand:${safeId}`] }
+    { revalidate: REVALIDATE_DAY, tags: [`brand:${safeId}`] }
   );
   try {
     return await getCached();
