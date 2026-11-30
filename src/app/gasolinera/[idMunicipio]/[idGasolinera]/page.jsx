@@ -13,7 +13,10 @@ export const dynamicParams = true;
 // Copia ISR regenerada 1 vez/día (la ven crawlers y el primer paint). El
 // usuario ve el precio EN VIVO: la ficha refresca contra MITECO al montar en
 // cliente. Antes 30 min → reescrituras ISR masivas con ~12 000 estaciones.
-export const revalidate = 86400;
+// 7 días (antes 1): la cuota de ISR Writes de Vercel rozaba el límite y, si
+// se supera, el proyecto se pausa. El usuario sigue viendo precios en vivo
+// (refetch de cliente); solo envejece la copia para crawlers/primer paint.
+export const revalidate = 604800;
 
 function formatearPrecio(raw) {
   if (raw === undefined || raw === null) return null;

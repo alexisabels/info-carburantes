@@ -15,6 +15,7 @@ const BASE_URL =
 
 const REVALIDATE_HALF_HOUR = 1800;
 const REVALIDATE_DAY = 60 * 60 * 24;
+const REVALIDATE_WEEK = REVALIDATE_DAY * 7;
 
 async function fetchJson(url, { revalidate = REVALIDATE_HALF_HOUR, tag } = {}) {
   const res = await fetch(url, {
@@ -96,14 +97,15 @@ export const fetchMunicipiosConEstacionesServer = cache(async (idProvincia) => {
 
 export async function fetchMunicipioCompletoServer(idMunicipio) {
   try {
-    // revalidate diario (no 30 min): este fetch alimenta la copia ISR de las
+    // revalidate semanal (igual que las rutas que lo usan; si fuera menor,
+    // mandaría él): este fetch alimenta la copia ISR de las
     // páginas/OG de municipio y gasolinera. En Next, la ruta se regenera al
     // ritmo del fetch MÁS frecuente, así que dejarlo en 30 min reescribía la
     // caché ISR cada media hora. La frescura para el usuario la da el fetch de
     // CLIENTE (utils/api.js), que no pasa por aquí.
     const data = await fetchJson(
       `${BASE_URL}/EstacionesTerrestres/FiltroMunicipio/${encodeURIComponent(idMunicipio)}`,
-      { revalidate: REVALIDATE_DAY, tag: `municipio:${idMunicipio}` }
+      { revalidate: REVALIDATE_WEEK, tag: `municipio:${idMunicipio}` }
     );
     return data && typeof data === "object"
       ? data
@@ -112,7 +114,7 @@ export async function fetchMunicipioCompletoServer(idMunicipio) {
     // Un municipio sin estaciones llega como 200 con lista vacía, así que un
     // fallo aquí es una caída de MITECO (red, 5xx, respuesta no-OK). Lo
     // relanzamos: si devolviéramos vacío, la página haría notFound() y ese
-    // 404 sustituiría a la copia ISR buena durante 24 h. Al lanzar, Next
+    // 404 sustituiría a la copia ISR buena durante 7 días. Al lanzar, Next
     // conserva la versión anterior y reintenta en la siguiente visita.
     if (err?.status >= 400 && err.status < 500) {
       return { Fecha: "", ListaEESSPrecio: [] };

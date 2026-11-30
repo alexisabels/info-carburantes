@@ -11,7 +11,10 @@ export const alt = "Precios de gasolineras en el municipio";
 // La tarjeta para compartir no necesita precios al minuto: con regenerarla a
 // diario basta (comparte el data-cache diario de MITECO). Antes heredaba la
 // ventana de 30 min y reescribía ~8000 imágenes constantemente.
-export const revalidate = 86400;
+// 7 días (antes 1): la cuota de ISR Writes de Vercel rozaba el límite y, si
+// se supera, el proyecto se pausa. El usuario sigue viendo precios en vivo
+// (refetch de cliente); solo envejece la copia para crawlers/primer paint.
+export const revalidate = 604800;
 
 export default async function Image({ params }) {
   const { idMunicipio } = await params;

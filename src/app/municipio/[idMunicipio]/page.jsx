@@ -8,7 +8,10 @@ import { slugify } from "../../../utils/slug";
 // URL canónica.
 
 export const dynamicParams = true;
-export const revalidate = 86400;
+// 7 días (antes 1): la cuota de ISR Writes de Vercel rozaba el límite y, si
+// se supera, el proyecto se pausa. El usuario sigue viendo precios en vivo
+// (refetch de cliente); solo envejece la copia para crawlers/primer paint.
+export const revalidate = 604800;
 
 export default async function MunicipioByIdPage({ params }) {
   const { idMunicipio } = await params;
