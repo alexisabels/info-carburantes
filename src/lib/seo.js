@@ -1,4 +1,5 @@
 import { absoluteUrl, getSiteUrl } from "./site";
+import { slugify } from "../utils/slug";
 
 const SITE_NAME = "Carburantes";
 const DEFAULT_DESC =
